@@ -12,11 +12,22 @@ function RouteGaurd({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         const isPasswordResetFlow = params.includes('reset-password') || params.includes('forgot-password');
+        const isPublicTermsPage = segments[0] === "terms";
         const inAuthGroup = segments[0] === "auth";
         const inOnboarding = segments[0] === "onboarding";
 
         // EARLY RETURN STATE, BUT DO NOT BLOCK FOREVER
         if (isLoading || hasOnboarded === null) {
+            return;
+        }
+
+        if (isPublicTermsPage) {
+            setRouteGuardReady(true);
+            return;
+        }
+
+        if (isPasswordResetFlow) {
+            setRouteGuardReady(true);
             return;
         }
 

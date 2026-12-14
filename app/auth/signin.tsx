@@ -110,6 +110,15 @@ function SignIn() {
                                 Sign Up
                             </Text>
                         </View>
+
+                        <View style={styles.termsContainer}>
+                            <Text
+                                onPress={() => router.push('/terms')}
+                                style={styles.termsLink}
+                            >
+                                Terms of Service
+                            </Text>
+                        </View>
                     </View>
                 </ScrollView>
             </KeyboardAvoidingView>
@@ -183,5 +192,14 @@ const styles = StyleSheet.create({
         color: '#10b981',
         fontWeight: '600',
         fontSize: 14,
+    },
+    termsContainer: {
+        alignItems: 'center',
+        marginTop: 4,
+    },
+    termsLink: {
+        color: '#10b981',
+        fontWeight: '600',
+        fontSize: 12,
     },
 });

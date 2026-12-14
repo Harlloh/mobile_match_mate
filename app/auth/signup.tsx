@@ -130,6 +130,16 @@ function SignUp() {
                 Sign In
               </Text>
             </View>
+
+            <View style={styles.termsContainer}>
+              <Text style={styles.termsText}>By creating an account, you agree to our </Text>
+              <Text
+                onPress={() => router.push("/terms")}
+                style={styles.termsLink}
+              >
+                Terms of Service
+              </Text>
+            </View>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -199,5 +209,20 @@ const styles = StyleSheet.create({
     color: "#10b981",
     fontWeight: "600",
     fontSize: 14,
+  },
+  termsContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  termsText: {
+    color: "#6b7280",
+    fontSize: 12,
+  },
+  termsLink: {
+    color: "#10b981",
+    fontSize: 12,
+    fontWeight: "600",
   },
 });

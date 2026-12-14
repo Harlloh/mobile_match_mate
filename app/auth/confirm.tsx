@@ -2,9 +2,11 @@ import { useAuth } from "@/context/appContext";
 import { supabase } from "@/lib/supabase";
 import { syncNotificationPreference } from "@/services/matchService";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { KeyboardAvoidingView } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
+
+const OTP_EXPIRY_SECONDS = 60 * 60;
 
 export default function ConfirmMail() {
     const router = useRouter();
@@ -13,22 +15,35 @@ export default function ConfirmMail() {
     const [isVerifying, setIsVerifying] = useState(false);
     const [statusMessage, setStatusMessage] = useState("");
     const [messageStatus, setMessageStatus] = useState("");
+    const [otpExpiresAt, setOtpExpiresAt] = useState(() => Date.now() + OTP_EXPIRY_SECONDS * 1000);
+    const [otpSecondsRemaining, setOtpSecondsRemaining] = useState(OTP_EXPIRY_SECONDS);
     const { user, setUser } = useAuth()
 
+    useEffect(() => {
+        const timer = setInterval(() => {
+            setOtpSecondsRemaining(Math.max(0, Math.ceil((otpExpiresAt - Date.now()) / 1000)));
+        }, 1000);
 
+        return () => clearInterval(timer);
+    }, [otpExpiresAt]);
 
-    // 📩 Resend confirmation link
     const handleResend = async () => {
-        console.log(user)
+        if (!user?.email || isResending) return;
+
         setIsResending(true);
         const { data, error } = await supabase.auth.resend({
             type: "signup",
-            email: user?.email ?? "",
+            email: user.email,
         });
         setIsResending(false);
 
         if (error) setStatusMessage(error.message || "Error resending email. Try again later.");
-        else setStatusMessage("✅ Confirmation email resent!");
+        else {
+            setOtpExpiresAt(Date.now() + OTP_EXPIRY_SECONDS * 1000);
+            setOtpSecondsRemaining(OTP_EXPIRY_SECONDS);
+            setStatusMessage("✅ Confirmation email resent!");
+            setMessageStatus('success');
+        }
     };
 
 
@@ -91,6 +106,11 @@ export default function ConfirmMail() {
                 We’ve sent a confirmation link to your email. Please verify your account
                 to continue.
             </Text>
+            <Text style={{ color: otpSecondsRemaining > 0 ? "#6b7280" : "#ef4444", marginBottom: 16 }}>
+                {otpSecondsRemaining > 0
+                    ? `Your code expires in ${Math.floor(otpSecondsRemaining / 60)}:${String(otpSecondsRemaining % 60).padStart(2, "0")}.`
+                    : "Your code has expired. Resend the email to get a new code."}
+            </Text>
 
             <TextInput
                 mode='outlined'
@@ -114,7 +134,7 @@ export default function ConfirmMail() {
                 buttonColor="#10b981"
                 onPress={submitOTP}
                 loading={isVerifying}
-                disabled={isVerifying || !otp.trim()}
+                disabled={isVerifying || !otp.trim() || otpSecondsRemaining === 0}
                 style={{ width: "100%", borderRadius: 30, marginBottom: 12 }}
             >
                 Verify OTP
@@ -126,7 +146,7 @@ export default function ConfirmMail() {
                 textColor="#10b981"
                 onPress={handleResend}
                 loading={isResending}
-                disabled={isResending}
+                disabled={isResending || !user?.email}
                 style={{ width: "100%", borderRadius: 30, marginBottom: 12 }}
             >
                 Resend Email

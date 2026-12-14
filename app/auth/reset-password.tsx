@@ -1,39 +1,44 @@
-import { useAuth } from "@/context/appContext";
 import { supabase } from "@/lib/supabase";
 import * as Linking from 'expo-linking';
-import { Stack, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
 
 export default function ResetPassword() {
-    const { signOut } = useAuth()
     const router = useRouter();
+    const routeParams = useLocalSearchParams<{
+        code?: string | string[];
+        access_token?: string | string[];
+        refresh_token?: string | string[];
+        token_hash?: string | string[];
+        error?: string | string[];
+        error_description?: string | string[];
+    }>();
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [message, setMessage] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
-    const [deepLinkValues, setDeepLinkValues] = useState({
-        access_token: '',
-        refresh_token: '',
-        token_type: '',
-        type: '',
-    });
-
-    // Prevent duplicate processing
-    const hasProcessedRef = useRef(false);
-    const hasResetPasswordRef = useRef(false);
-
-
+    const [isProcessingLink, setIsProcessingLink] = useState(true);
+    const [isRecoverySessionReady, setIsRecoverySessionReady] = useState(false);
+    const lastHandledCredentialsRef = useRef<string | null>(null);
+    const isMountedRef = useRef(true);
+    const routeCode = Array.isArray(routeParams.code) ? routeParams.code[0] : routeParams.code;
+    const routeAccessToken = Array.isArray(routeParams.access_token) ? routeParams.access_token[0] : routeParams.access_token;
+    const routeRefreshToken = Array.isArray(routeParams.refresh_token) ? routeParams.refresh_token[0] : routeParams.refresh_token;
+    const routeTokenHash = Array.isArray(routeParams.token_hash) ? routeParams.token_hash[0] : routeParams.token_hash;
+    const routeError = Array.isArray(routeParams.error) ? routeParams.error[0] : routeParams.error;
+    const routeErrorDescription = Array.isArray(routeParams.error_description)
+        ? routeParams.error_description[0]
+        : routeParams.error_description;
 
     const handleUpdatePassword = async () => {
-        // Check if session is ready
-        // if (!deepLinkValues.access_token || !deepLinkValues.refresh_token) {
-        //     setMessage("❌ Session not ready. Please wait or request a new reset link.");
-        //     return;
-        // }
+        if (!isRecoverySessionReady) {
+            setMessage("❌ Open the password reset link from your email first.");
+            return;
+        }
 
         if (!newPassword || !confirmPassword) {
             setMessage("❌ Please fill in all fields");
@@ -53,114 +58,145 @@ export default function ResetPassword() {
         setIsLoading(true);
         setMessage('');
 
-        const { error } = await supabase.auth.updateUser({
-            password: newPassword
-        });
+        try {
+            const { error } = await supabase.auth.updateUser({
+                password: newPassword
+            });
 
-        setIsLoading(false);
-
-        if (error) {
-            setMessage(`❌ ${error.message}`);
-        } else {
-            setMessage("✅ Password updated successfully!");
-            hasResetPasswordRef.current = true
-            setTimeout(() => {
-                router.replace("/");
-            }, 2000);
+            if (error) {
+                setMessage(`❌ ${error.message}`);
+            } else {
+                setMessage("✅ Password updated successfully!");
+                setTimeout(() => {
+                    router.replace("/");
+                }, 2000);
+            }
+        } catch (error) {
+            setMessage(`❌ ${error instanceof Error ? error.message : "Could not update your password. Please try again."}`);
+        } finally {
+            setIsLoading(false);
         }
     };
 
     useEffect(() => {
-        const handleDeepLink = async () => {
+        isMountedRef.current = true;
+
+        const handleRecoveryUrl = async (url: string) => {
+            let params: URLSearchParams;
             try {
-                // Check for initial URL (when app opens from closed state)
-                const initialUrl = await Linking.getInitialURL();
-                if (initialUrl) {
-                    const parsed = parseParams(initialUrl);
-                    if (parsed && parsed.access_token && !hasProcessedRef.current) {
-                        setDeepLinkValues(parsed);
-                        hasProcessedRef.current = true;
-                        await setSessionWithTokens(parsed);
-                    }
+                const parsedUrl = new URL(url);
+                params = new URLSearchParams(parsedUrl.search);
+                const hashParams = new URLSearchParams(parsedUrl.hash.replace(/^#/, ""));
+                hashParams.forEach((value, key) => {
+                    if (!params.has(key)) params.set(key, value);
+                });
+            } catch (error) {
+                console.error("Could not parse password reset link:", error);
+                if (isMountedRef.current) {
+                    setMessage("❌ Could not read the reset link. Please request a new one.");
+                    setIsProcessingLink(false);
+                }
+                return;
+            }
+
+            const code = params.get("code");
+            const accessToken = params.get("access_token");
+            const refreshToken = params.get("refresh_token");
+            const tokenHash = params.get("token_hash");
+            const linkError = params.get("error_description") || params.get("error");
+
+            if (!code && !(accessToken && refreshToken) && !tokenHash && !linkError) {
+                if (isMountedRef.current) {
+                    setMessage("Open the password reset link from your email to continue.");
+                    setIsProcessingLink(false);
+                }
+                return;
+            }
+
+            const credentialKey = [code, accessToken, refreshToken, tokenHash, linkError].join("|");
+            if (lastHandledCredentialsRef.current === credentialKey) return;
+            lastHandledCredentialsRef.current = credentialKey;
+            setIsProcessingLink(true);
+            setIsRecoverySessionReady(false);
+            setMessage("");
+
+            try {
+                if (linkError) {
+                    throw new Error(linkError);
                 }
 
-                // Listen for deep links while the app is running
-                const subscription = Linking.addEventListener('url', async ({ url }) => {
-                    // Prevent duplicate processing
-                    if (hasProcessedRef.current) {
-                        return;
-                    }
+                let error: Error | null = null;
+                if (code) {
+                    ({ error } = await supabase.auth.exchangeCodeForSession(code));
+                } else if (accessToken && refreshToken) {
+                    ({ error } = await supabase.auth.setSession({
+                        access_token: accessToken,
+                        refresh_token: refreshToken,
+                    }));
+                } else if (tokenHash) {
+                    ({ error } = await supabase.auth.verifyOtp({
+                        token_hash: tokenHash,
+                        type: "recovery",
+                    }));
+                }
 
-                    const parsed = parseParams(url);
-                    if (parsed && parsed.access_token) {
-                        setDeepLinkValues(parsed);
-                        hasProcessedRef.current = true;
-                        await setSessionWithTokens(parsed);
-                    }
-                });
-
-                return () => {
-                    subscription.remove();
-                };
+                if (error) throw error;
+                if (isMountedRef.current) {
+                    setIsRecoverySessionReady(true);
+                    setMessage("✅ Reset link verified. Choose a new password.");
+                }
             } catch (error) {
-                console.error('Error handling deep link:', error);
-                setMessage("❌ Error processing reset link");
+                if (isMountedRef.current) {
+                    setMessage(`❌ ${error instanceof Error ? error.message : "This reset link is invalid or has expired."}`);
+                }
+            } finally {
+                if (isMountedRef.current) setIsProcessingLink(false);
             }
         };
 
-        handleDeepLink();
-    }, []);
-    const parseParams = (url: string) => {
-        const hashIndex = url.indexOf('#');
-        if (hashIndex === -1) return null;
-
-        const hash = url.substring(hashIndex + 1);
-        const params = new URLSearchParams(hash);
-
-        return {
-            access_token: params.get('access_token') || '',
-            refresh_token: params.get('refresh_token') || '',
-            token_type: params.get('token_type') || '',
-            type: params.get('type') || '',
-        };
-    };
-    // Function to set the session with tokens
-    const setSessionWithTokens = async (tokens: typeof deepLinkValues) => {
-        if (!tokens.access_token || !tokens.refresh_token) {
-            setMessage("❌ Invalid reset link");
-            return;
-        }
-
-
-
-        const { error } = await supabase.auth.setSession({
-            access_token: tokens.access_token,
-            refresh_token: tokens.refresh_token,
+        const subscription = Linking.addEventListener("url", ({ url }) => {
+            void handleRecoveryUrl(url);
         });
 
-        if (error) {
-            console.error('Session error:', error);
-            setMessage(`❌ Failed to restore session: ${error.message}`);
-            hasProcessedRef.current = false; // Allow retry
-        } else {
-            setDeepLinkValues(tokens);
-            setMessage("✅ Ready to set new password");
+        const routeQuery = new URLSearchParams();
+        if (routeCode) routeQuery.set("code", routeCode);
+        if (routeAccessToken) routeQuery.set("access_token", routeAccessToken);
+        if (routeRefreshToken) routeQuery.set("refresh_token", routeRefreshToken);
+        if (routeTokenHash) routeQuery.set("token_hash", routeTokenHash);
+        if (routeError) routeQuery.set("error", routeError);
+        if (routeErrorDescription) routeQuery.set("error_description", routeErrorDescription);
+        if (routeQuery.toString()) {
+            void handleRecoveryUrl(`fcpulse://auth/reset-password?${routeQuery.toString()}`);
         }
-    };
 
-
-    useFocusEffect(
-        useCallback(() => {
-            hasProcessedRef.current = false;
-            hasResetPasswordRef.current = false;
-            return () => {
-                if (!hasResetPasswordRef.current) {
-                    supabase.auth.signOut();
-                    signOut()
+        Linking.getInitialURL()
+            .then((url) => {
+                if (url) return handleRecoveryUrl(url);
+                if (isMountedRef.current) {
+                    setMessage("Open the password reset link from your email to continue.");
+                    setIsProcessingLink(false);
                 }
-            }
-        }, [])
-    )
+            })
+            .catch((error) => {
+                console.error("Could not get the initial password reset link:", error);
+                if (isMountedRef.current) {
+                    setMessage("❌ Could not open the reset link. Please try again from your email.");
+                    setIsProcessingLink(false);
+                }
+            });
+
+        return () => {
+            isMountedRef.current = false;
+            subscription.remove();
+        };
+    }, [
+        routeAccessToken,
+        routeCode,
+        routeError,
+        routeErrorDescription,
+        routeRefreshToken,
+        routeTokenHash,
+    ]);
 
 
 
@@ -191,6 +227,13 @@ export default function ResetPassword() {
                     }}>
                         <Text style={{ fontSize: 24, fontWeight: "700", marginBottom: 8, textAlign: 'center' }}>
                             Set New Password 🔑
+                        </Text>
+                        <Text style={{ color: "#6b7280", textAlign: "center", marginBottom: 20 }}>
+                            {isProcessingLink
+                                ? "Verifying your secure reset link..."
+                                : isRecoverySessionReady
+                                    ? "Choose a new password for your account."
+                                    : "Open the latest password reset email to continue."}
                         </Text>
 
                         <TextInput
@@ -230,7 +273,7 @@ export default function ResetPassword() {
                             buttonColor="#10b981"
                             onPress={handleUpdatePassword}
                             loading={isLoading}
-                            disabled={isLoading}
+                            disabled={isLoading || isProcessingLink || !isRecoverySessionReady}
                             style={{ borderRadius: 30 }}
                         >
                             Update Password
@@ -246,12 +289,6 @@ export default function ResetPassword() {
                             </Text>
                         ) : null}
 
-                        {/* Optional: Show session status for debugging */}
-                        {__DEV__ && (
-                            <Text style={{ marginTop: 8, fontSize: 12, color: "#6b7280", textAlign: "center" }}>
-                                Session: {deepLinkValues.access_token ? '✅ Ready' : '⏳ Waiting...'}
-                            </Text>
-                        )}
                     </View>
                 </ScrollView>
             </KeyboardAvoidingView>
