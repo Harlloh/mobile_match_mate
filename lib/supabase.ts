@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, processLock } from '@supabase/supabase-js';
+import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';
 import 'react-native-url-polyfill/auto';
 
 
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON || process.env.SUPABASE_ANON
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || Constants.expoConfig?.extra?.supabaseUrl
+const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON || Constants.expoConfig?.extra?.supabaseAnonKey
 
 
 if (!supabaseUrl || !supabaseAnonKey) {
