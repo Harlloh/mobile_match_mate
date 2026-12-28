@@ -132,12 +132,11 @@ function SignUp() {
             </View>
 
             <View style={styles.termsContainer}>
-              <Text style={styles.termsText}>By creating an account, you agree to our </Text>
-              <Text
-                onPress={() => router.push("/terms")}
-                style={styles.termsLink}
-              >
-                Terms of Service
+              <Text style={styles.termsText}>
+                By creating an account, you agree to our{" "}
+                <Text accessibilityRole="link" onPress={() => router.push("/terms")} style={styles.termsLink}>Terms of Service</Text>
+                {" and acknowledge our "}
+                <Text accessibilityRole="link" onPress={() => router.push("/privacy")} style={styles.termsLink}>Privacy Policy</Text>
               </Text>
             </View>
           </View>
@@ -211,18 +210,21 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   termsContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
-    marginTop: 4,
+    alignSelf: "stretch",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "#dce6e2",
+    paddingTop: 14,
+    marginTop: 6,
   },
   termsText: {
-    color: "#6b7280",
-    fontSize: 12,
+    color: "#51645e",
+    fontSize: 14,
+    lineHeight: 23,
+    textAlign: "center",
   },
   termsLink: {
-    color: "#10b981",
-    fontSize: 12,
+    color: "#08664a",
     fontWeight: "600",
+    textDecorationLine: "underline",
   },
 });

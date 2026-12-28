@@ -12,7 +12,7 @@ function RouteGaurd({ children }: { children: ReactNode }) {
 
     useEffect(() => {
         const isPasswordResetFlow = params.includes('reset-password') || params.includes('forgot-password');
-        const isPublicTermsPage = segments[0] === "terms";
+        const isPublicPolicyPage = params === "/terms" || params === "/privacy";
         const inAuthGroup = segments[0] === "auth";
         const inOnboarding = segments[0] === "onboarding";
 
@@ -21,7 +21,7 @@ function RouteGaurd({ children }: { children: ReactNode }) {
             return;
         }
 
-        if (isPublicTermsPage) {
+        if (isPublicPolicyPage) {
             setRouteGuardReady(true);
             return;
         }

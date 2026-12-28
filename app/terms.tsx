@@ -1,6 +1,7 @@
+import { policyStyles as styles } from "@/constants/policyStyles";
 import { appName } from "@/lib/utils";
 import { Stack, useRouter } from "expo-router";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { Text } from "react-native-paper";
 
 function TermsScreen() {
@@ -129,52 +130,3 @@ function TermsScreen() {
 }
 
 export default TermsScreen;
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f9fafb",
-  },
-  content: {
-    width: "100%",
-    maxWidth: 760,
-    alignSelf: "center",
-    paddingHorizontal: 20,
-    paddingTop: 28,
-    paddingBottom: 50,
-  },
-  title: {
-    color: "#111827",
-    fontWeight: "700",
-  },
-  updated: {
-    color: "#6b7280",
-    fontSize: 13,
-    marginTop: 6,
-  },
-  section: {
-    backgroundColor: "#ffffff",
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#e5e7eb",
-    padding: 16,
-    marginTop: 16,
-  },
-  sectionTitle: {
-    color: "#111827",
-    fontSize: 16,
-    fontWeight: "700",
-    marginBottom: 8,
-  },
-  body: {
-    color: "#475569",
-    fontSize: 14,
-    lineHeight: 22,
-  },
-  backLink: {
-    color: "#10b981",
-    fontWeight: "600",
-    textAlign: "center",
-    marginTop: 24,
-  },
-});
