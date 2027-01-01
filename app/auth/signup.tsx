@@ -2,11 +2,11 @@ import { useAuth } from "@/context/appContext";
 import { Stack, useRouter } from "expo-router";
 import { useState } from "react";
 import {
-    KeyboardAvoidingView,
-    Platform,
-    ScrollView,
-    StyleSheet,
-    View,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
 } from "react-native";
 import { Button, Text, TextInput } from "react-native-paper";
 
@@ -134,9 +134,21 @@ function SignUp() {
             <View style={styles.termsContainer}>
               <Text style={styles.termsText}>
                 By creating an account, you agree to our{" "}
-                <Text accessibilityRole="link" onPress={() => router.push("/terms")} style={styles.termsLink}>Terms of Service</Text>
+                <Text
+                  accessibilityRole="link"
+                  onPress={() => router.push("/terms")}
+                  style={styles.termsLink}
+                >
+                  Terms of Service
+                </Text>
                 {" and acknowledge our "}
-                <Text accessibilityRole="link" onPress={() => router.push("/privacy")} style={styles.termsLink}>Privacy Policy</Text>
+                <Text
+                  accessibilityRole="link"
+                  onPress={() => router.push("/privacy")}
+                  style={styles.termsLink}
+                >
+                  Privacy Policy
+                </Text>
               </Text>
             </View>
           </View>
